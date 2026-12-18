@@ -129,8 +129,8 @@ odstránenia. Ak bootstrap zlyhal, stále použi ten istý Terraform adresár.
 INSTANCE_ID="$(terraform -chdir=terraform output -raw instance_id)"
 terraform -chdir=terraform destroy
 terraform -chdir=terraform state list
-aws ec2 describe-instances --profile onpk --region eu-west-1 \\
-  --instance-ids "$INSTANCE_ID" --query 'Reservations[].Instances[].State.Name' \\
+aws ec2 describe-instances --profile onpk --region eu-west-1 \
+  --instance-ids "$INSTANCE_ID" --query 'Reservations[].Instances[].State.Name' \
   --output text --no-cli-pager
 ```
 
@@ -139,3 +139,16 @@ Ak sa pri zlyhaní inštancia vôbec nevytvorila, preskoč príkazy s jej ID
 a odstráň zvyšné vytvorené zdroje. V konzole over aj odstránenie disku
 a sieťových zdrojov projektu. State, plány, prístupové údaje a tfvars
 nepatria do Gitu. Súbor `.terraform.lock.hcl` sa verzionuje.
+
+## Rozsah overenia verzie 1.0.4
+
+Pri teste s `app_version = "1.0.4"` na EC2 v Írsku sa použili charty
+a konfigurácia Traefiku z commitu `190c21a`. Keďže v čase testu ešte nebol
+dostupný na GitHube, dočasný testovací bootstrap načítal tieto súbory
+z archívu priloženého k `user_data`. Pre postup uvedený vyššie musí byť
+commit už na GitHube.
+
+Na verejnej adrese cez Traefik odpovedali obe backendové repliky. Test
+cez API vytvoril, dokončil, načítal a vymazal úlohu. Po odstránení
+všetkých 12 zdrojov bol Terraform state prázdny, inštancia v stave
+`terminated` a jej EBS disk už neexistoval.

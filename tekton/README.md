@@ -69,16 +69,16 @@ sa rovnakým postupom aktualizuje existujúci Secret.
   read -rp "Docker Hub používateľ: " hub_user
   read -rsp "Docker Hub token: " hub_token
   echo
-  printf '%s' "$hub_token" | docker --config "$config_dir" login \\
+  printf '%s' "$hub_token" | docker --config "$config_dir" login \
     --username "$hub_user" --password-stdin
   unset hub_token
   if ! grep -q '"auth"[[:space:]]*:' "$config_dir/config.json"; then
     echo "V konfigurácii chýba prihlásenie pre Tekton. Skontroluj Docker credential helper." >&2
     exit 1
   fi
-  kubectl -n tasklist create secret generic dockerhub-credentials \\
-    --type=kubernetes.io/dockerconfigjson \\
-    --from-file=.dockerconfigjson="$config_dir/config.json" \\
+  kubectl -n tasklist create secret generic dockerhub-credentials \
+    --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="$config_dir/config.json" \
     --dry-run=client -o yaml | kubectl apply --server-side -f -
 )
 kubectl -n tasklist get secret dockerhub-credentials
@@ -114,7 +114,7 @@ V [pipelinerun.yaml](pipelinerun.yaml) uprav nasledujúce parametre.
 |---|---|
 | `git-url` | Verejná HTTPS URL repozitára s Dockerfiles a chartmi |
 | `revision` | Publikovaná vetva alebo tag, predvolene `main` |
-| `image-tag` | Nový, ešte nepoužitý tag pre oba obrazy, napríklad `1.0.4` |
+| `image-tag` | Nový, ešte nepoužitý tag pre oba obrazy, napríklad `1.0.5` |
 | `backend-image-repository` | Tvoj Docker Hub účet a názov backend repozitára bez tagu |
 | `frontend-image-repository` | Tvoj Docker Hub účet a názov frontend repozitára bez tagu |
 
@@ -150,5 +150,11 @@ Smoke test overuje `/healthz`, `/version`, `/api/info` a čítanie cez
 `/api/todos`. Pri zlyhaní pozri `tkn taskrun list -n tasklist` a
 `tkn taskrun describe <názov> -n tasklist`.
 
-Predchádzajúci beh `tasklist-ci-cd-vgzdx` úspešne publikoval a nasadil
-`1.0.3` cez ServiceAccount. Ukážkový tag `1.0.4` je určený pre ďalší beh.
+## Overený beh 1.0.4
+
+PipelineRun `tasklist-ci-cd-qsldv` dokončil všetkých päť TaskRunov.
+Na tento test sa zmenil parameter `git-url` na dočasnú lokálnu Git kópiu
+commitu `190c21a`. Pre bežné nasadenie používaj verejnú URL v manifeste.
+Oba buildy dokončili kroky `build` a `push`, digesty zhodne potvrdil
+Docker Hub a cez webové API prešlo vytvorenie, dokončenie a vymazanie úlohy.
+Overený tag `1.0.4` už je publikovaný. Pred každým ďalším behom zvoľ nový tag.
