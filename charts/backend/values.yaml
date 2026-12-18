@@ -14,7 +14,7 @@ mongodb:
   secretName: tasklist-mongodb-auth
   database: todos
 
-appVersion: "1.0.3"
+appVersion: ""  # Prázdna hodnota preberie image.tag.
 
 resources:
   requests:

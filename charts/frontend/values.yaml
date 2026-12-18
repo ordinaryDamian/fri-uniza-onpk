@@ -17,7 +17,7 @@ ingress:
   className: traefik
 
 backendUrl: "http://tasklist-backend:8080"
-appVersion: "1.0.3"
+appVersion: ""  # Prázdna hodnota preberie image.tag.
 
 resources:
   requests:

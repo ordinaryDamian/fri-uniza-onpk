@@ -1,4 +1,4 @@
-TaskList web {{ .Values.appVersion }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
+TaskList web {{ include "frontend.appVersion" . }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
 Frontend zobrazuje úlohy a preposiela /api na {{ .Values.backendUrl }}.
 
 {{ if .Values.ingress.enabled -}}

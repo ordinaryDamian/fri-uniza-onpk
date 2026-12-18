@@ -44,6 +44,12 @@ spec:
         #!/bin/sh
         set -eu
 
+        # Odmietni neplatný tag ešte pred zostavením a zápisom do registry.
+        if ! printf '%s\n' "${IMAGE##*:}" | grep -Eq '^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$'; then
+          echo "Očakávaný tag obrazu je X.Y.Z" >&2
+          exit 1
+        fi
+
         buildah --storage-driver=vfs bud \
           --format docker \
           --layers=false \

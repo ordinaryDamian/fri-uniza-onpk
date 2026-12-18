@@ -1,4 +1,4 @@
-TaskList API {{ .Values.appVersion }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
+TaskList API {{ include "backend.appVersion" . }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
 Backend ukladá úlohy do MongoDB. V rovnakom namespace je dostupný na
 http://{{ .Release.Name }}:{{ .Values.service.port }}.
 

@@ -114,7 +114,7 @@ V [pipelinerun.yaml](pipelinerun.yaml) uprav nasledujúce parametre.
 |---|---|
 | `git-url` | Verejná HTTPS URL repozitára s Dockerfiles a chartmi |
 | `revision` | Publikovaná vetva alebo tag, predvolene `main` |
-| `image-tag` | Nový, ešte nepoužitý tag pre oba obrazy, napríklad `1.0.5` |
+| `image-tag` | Nový, ešte nepoužitý tag v tvare `X.Y.Z` pre oba obrazy, napríklad `1.0.5` |
 | `backend-image-repository` | Tvoj Docker Hub účet a názov backend repozitára bez tagu |
 | `frontend-image-repository` | Tvoj Docker Hub účet a názov frontend repozitára bez tagu |
 

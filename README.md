@@ -39,7 +39,7 @@ určený pre čisté prostredie. Ak už máš nasadenie, najprv prečítaj čas�
 [Aktualizácia a dáta](#aktualizácia-a-dáta).
 
 ```bash
-helm lint ./charts/mongodb ./charts/backend ./charts/frontend
+bash scripts/check-charts.sh
 bash scripts/deploy-local.sh
 kubectl --context=minikube -n tasklist get deploy,svc,pods -l environment=local
 ```
@@ -77,9 +77,12 @@ Pri opakovanom načítaní sleduj názov backend Podu v pätičke.
 | [Frontend](charts/frontend/README.md) | NodePort 30080 | Poskytuje web a preposiela požiadavky na API |
 
 V každom charte nájdeš tabuľku hodnôt, schému a pokyny po inštalácii.
-Verzia chartov je `1.1.0`. Hodnoty `image.tag` a `appVersion` pre web aj API
-nastavuj na rovnaký publikovaný tag. Druhá hodnota nastavuje `APP_VERSION`
-zobrazenú v pätičke. Label `environment` rozlišuje `local` a `aws`.
+Charty verzie `1.2.0` používajú pre web aj API publikovaný tag v tvare
+`X.Y.Z`. Pri ručnom nasadení stačí zadať `--set-string image.tag=1.0.4`.
+Pätička preberie túto verziu cez `APP_VERSION`. Tekton aj Terraform
+nastavujú aj `appVersion`, ktorú chart pri nezhode s tagom odmietne.
+Label `environment` rozlišuje `local` a `aws`. Backend overuje pripravenosť
+čítaním z databázy cez `/api/todos`.
 
 - [Tekton CI/CD](tekton/README.md) obsahuje postup od inštalácie po overenie nového tagu.
 - [AWS cez Terraform](terraform/README.md) pripraví EC2 v školou pridelenom regióne

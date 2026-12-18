@@ -71,7 +71,7 @@ variable "app_version" {
   default     = "1.0.3"
 
   validation {
-    condition     = can(regex("^[0-9]+[.][0-9]+[.][0-9]+$", var.app_version))
+    condition     = can(regex("^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$", var.app_version))
     error_message = "Pouzite publikovanu verziu vo formate X.Y.Z."
   }
 }

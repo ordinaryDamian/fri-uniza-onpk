@@ -19,7 +19,8 @@
         },
         "tag": {
           "type": "string",
-          "minLength": 1
+          "maxLength": 128,
+          "pattern": "^7([.][0-9]+){0,2}(-[A-Za-z0-9_][A-Za-z0-9_.-]*)?$"
         },
         "pullPolicy": {
           "type": "string",
@@ -44,23 +45,26 @@
       "additionalProperties": false,
       "required": ["requests", "limits"],
       "properties": {
-        "requests": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["cpu", "memory"],
-          "properties": {
-            "cpu": { "type": "string", "minLength": 1 },
-            "memory": { "type": "string", "minLength": 1 }
-          }
+        "requests": { "$ref": "#/definitions/resourcePair" },
+        "limits": { "$ref": "#/definitions/resourcePair" }
+      }
+    }
+  },
+  "definitions": {
+    "resourcePair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memory"],
+      "properties": {
+        "cpu": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]*m|[0-9]+([.][0-9]{1,3})?)$",
+          "not": { "pattern": "^0+([.]0+)?$" }
         },
-        "limits": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["cpu", "memory"],
-          "properties": {
-            "cpu": { "type": "string", "minLength": 1 },
-            "memory": { "type": "string", "minLength": 1 }
-          }
+        "memory": {
+          "type": "string",
+          "pattern": "^[0-9]+([.][0-9]+)?([KMGTPE]i|[kMGTPE])?$",
+          "not": { "pattern": "^0+([.]0+)?[a-zA-Z]*$" }
         }
       }
     }

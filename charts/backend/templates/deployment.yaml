@@ -30,7 +30,7 @@ spec:
             - name: MONGO_DB
               value: {{ .Values.mongodb.database | quote }}
             - name: APP_VERSION
-              value: {{ .Values.appVersion | quote }}
+              value: {{ include "backend.appVersion" . | quote }}
             - name: PORT
               value: {{ .Values.service.port | quote }}
             - name: INSTANCE_NAME
@@ -45,9 +45,10 @@ spec:
             failureThreshold: 30
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /api/todos
               port: http
-            periodSeconds: 5
+            timeoutSeconds: 3
+            periodSeconds: 10
             failureThreshold: 3
           livenessProbe:
             httpGet:

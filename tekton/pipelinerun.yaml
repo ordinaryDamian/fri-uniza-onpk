@@ -19,7 +19,7 @@ spec:
     - name: revision
       value: main
     - name: image-tag
-      value: "1.0.4"
+      value: "1.0.5"
     - name: backend-image-repository
       value: nadzady1/tasklist-backend
     - name: frontend-image-repository

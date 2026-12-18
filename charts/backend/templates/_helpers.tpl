@@ -11,3 +11,10 @@ app.kubernetes.io/part-of: tasklist
 app.kubernetes.io/component: {{ .Chart.Name }}
 environment: {{ .Values.environment | quote }}
 {{- end }}
+
+{{- define "backend.appVersion" -}}
+{{- if and .Values.appVersion (ne .Values.appVersion .Values.image.tag) -}}
+{{- fail "appVersion musí byť prázdna alebo zhodná s image.tag" -}}
+{{- end -}}
+{{- .Values.image.tag -}}
+{{- end }}
