@@ -49,6 +49,12 @@ Kubernetes Secret `dockerhub-credentials` sa vytvára ručne v namespace
 
 Secret ani token nie sú uložené v tomto repozitári.
 
+Secret je pripojený cez ServiceAccount `tasklist-builder`, ktorý používajú
+Tasky `build-backend` a `build-frontend`. Buildah číta prihlasovacie údaje
+zo súboru `$(credentials.path)/.docker/config.json`.
+
+Ostatné Tasky používajú ServiceAccount `tasklist-pipeline`.
+
 ## Aplikovanie manifestov
 
 Namespace `tasklist` musí existovať:
@@ -104,3 +110,10 @@ PipelineRun pre tag `1.0.1` skončil stavom `Succeeded`.
 
 Smoke test potvrdil verziu `1.0.1` na frontende aj backende a hodnotu
 `databaseConnected: true`.
+
+## Záverečné overenie
+
+PipelineRun `tasklist-ci-cd-vgzdx` pre tag `1.0.3` skončil stavom `Succeeded`.
+Oba buildy úspešne použili registry Secret cez ServiceAccount
+`tasklist-builder`. Helm nasadil verziu `1.0.3` a smoke test potvrdil
+správne verzie frontendu aj backendu a `databaseConnected: true`.

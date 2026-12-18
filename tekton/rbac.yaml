@@ -52,3 +52,11 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: tasklist-pipeline
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tasklist-builder
+  namespace: tasklist
+secrets:
+  - name: dockerhub-credentials

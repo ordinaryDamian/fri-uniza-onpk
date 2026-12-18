@@ -23,7 +23,6 @@ spec:
       default: nadzady1/tasklist-frontend
   workspaces:
     - name: source
-    - name: dockerconfig
   results:
     - name: commit
       value: $(tasks.clone.results.commit)
@@ -61,8 +60,6 @@ spec:
       workspaces:
         - name: source
           workspace: source
-        - name: dockerconfig
-          workspace: dockerconfig
 
     - name: build-frontend
       runAfter:
@@ -79,8 +76,6 @@ spec:
       workspaces:
         - name: source
           workspace: source
-        - name: dockerconfig
-          workspace: dockerconfig
 
     - name: deploy
       runAfter:

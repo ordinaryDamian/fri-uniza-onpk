@@ -8,13 +8,18 @@ spec:
     name: tasklist-ci-cd
   taskRunTemplate:
     serviceAccountName: tasklist-pipeline
+  taskRunSpecs:
+    - pipelineTaskName: build-backend
+      serviceAccountName: tasklist-builder
+    - pipelineTaskName: build-frontend
+      serviceAccountName: tasklist-builder
   params:
     - name: git-url
       value: https://github.com/ordinaryDamian/fri-uniza-onpk.git
     - name: revision
       value: main
     - name: image-tag
-      value: "1.0.1"
+      value: "1.0.3"
     - name: backend-image-repository
       value: nadzady1/tasklist-backend
     - name: frontend-image-repository
@@ -23,8 +28,5 @@ spec:
     - name: source
       persistentVolumeClaim:
         claimName: tasklist-source-pvc
-    - name: dockerconfig
-      secret:
-        secretName: dockerhub-credentials
   timeouts:
     pipeline: 30m
