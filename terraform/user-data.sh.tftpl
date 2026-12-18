@@ -11,6 +11,7 @@ apt-get install -y \
   curl \
   docker.io \
   git \
+  jq \
   unzip
 
 systemctl enable --now docker
@@ -73,33 +74,45 @@ git clone https://github.com/ordinaryDamian/fri-uniza-onpk.git \
   /home/ubuntu/tasklist
 
 cd /home/ubuntu/tasklist
-git checkout dbdac287c756d0966ac53a2c38867d547b15d113
+git checkout --detach "${git_revision}"
+
+# Chart a jeho kontrolný súčet sú pripnuté spolu.
+curl -fsSL --retry 5 https://traefik.github.io/charts/traefik/traefik-43.3.1.tgz \
+  -o /home/ubuntu/traefik.tgz
+echo 'dab046af32b64911ab9be7f5406aefef7547f6a47b226362967c56577a9d4142  /home/ubuntu/traefik.tgz' | sha256sum --check -
 
 helm upgrade --install tasklist-mongodb ./charts/mongodb \
-  --namespace tasklist \
-  --create-namespace \
-  --wait \
-  --timeout 5m
+  --namespace tasklist --create-namespace \
+  --set-string environment=aws --wait --timeout 5m
+
+helm upgrade --install traefik /home/ubuntu/traefik.tgz \
+  --namespace ingress-system --create-namespace --skip-crds \
+  --values ./terraform/traefik-values.yaml \
+  --set ports.web.nodePort=${app_node_port} --wait --timeout 5m
+
+app_version='${app_version}'
+app_flags=(--namespace tasklist --wait --timeout 5m
+  --set-string "image.tag=$app_version" --set-string "appVersion=$app_version")
 
 helm upgrade --install tasklist-backend ./charts/backend \
-  --namespace tasklist \
-  --set-string image.tag=1.0.2 \
-  --set-string appVersion=1.0.2 \
-  --wait \
-  --timeout 5m
+  --set-string environment=aws "$${app_flags[@]}"
 
 helm upgrade --install tasklist-frontend ./charts/frontend \
-  --namespace tasklist \
-  --set service.type=NodePort \
-  --set service.nodePort=${app_node_port} \
-  --set-string image.tag=1.0.2 \
-  --set-string appVersion=1.0.2 \
-  --wait \
-  --timeout 5m
+  --values ./charts/frontend/values-aws.yaml "$${app_flags[@]}"
 
-curl --fail --show-error --retry 10 --retry-connrefused \
-  --retry-delay 3 \
-  http://127.0.0.1:${app_node_port}/api/info
+# Pri štarte môže Traefik krátko vracať 404 a MongoDB ešte nemusí odpovedať.
+url='http://127.0.0.1:${app_node_port}'
+for attempt in {1..30}; do
+  if curl -fsS --max-time 5 "$url/version" | jq -e --arg v "$app_version" '.version == $v' >/dev/null &&
+     curl -fsS --max-time 5 "$url/api/info" | jq -e --arg v "$app_version" '.version == $v and .databaseConnected == true' >/dev/null &&
+     curl -fsS --max-time 5 "$url/api/todos" | jq -e 'type == "array"' >/dev/null; then
+    echo "TaskList $app_version je dostupný cez Traefik."
+    exit 0
+  fi
+  sleep 3
+done
+echo "Overenie aplikácie cez Traefik zlyhalo." >&2
+exit 1
 ONPK_DEPLOY
 
 touch /var/lib/onpk-bootstrap-complete

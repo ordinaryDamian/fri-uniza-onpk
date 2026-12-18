@@ -1,119 +1,154 @@
-# TaskList CI/CD s Tektonom
+# TaskList CI/CD cez Tekton
 
-Pipeline zostaví frontend a backend, odošle images na Docker Hub, nasadí ich
-pomocou Helm chartov a vykoná smoke test aplikácie.
+Pipeline nasadzuje do lokálneho Minikube v namespace `tasklist`.
+Klonuje zvolenú vetvu alebo tag z GitHubu, zostaví a publikuje oba obrazy
+a nasadí ich pomocou Helmu. Nepúšťaj ju v AWS profile s Traefikom. Používa
+lokálne predvolené hodnoty chartov a vyhradí port 30080 pre frontend.
 
-## Použité verzie
-
-- Tekton Pipelines `v1.15.3`
-- Tekton CLI `v0.46.1`
-- Helm `v4.3.1`
-- Buildah image pripnutý na nemenný OCI digest
-
-## Priebeh Pipeline
-
-```text
-clone → build-backend ─┐
-      → build-frontend ├→ deploy → smoke-test
-                       ┘
+```mermaid
+flowchart LR
+    clone --> B[build-backend]
+    clone --> F[build-frontend]
+    B --> deploy
+    F --> deploy
+    deploy --> smoke-test
 ```
 
-Tasky `build-backend` a `build-frontend` sa vykonávajú paralelne.
+Každá vetva buildu používa rovnaký [Task](tasks/build-push.yaml).
+Krok `build` zostaví obraz a krok `push` ho odošle na Docker Hub a vráti
+jeho názov a digest. Oba kroky v rámci jedného Podu zdieľajú Buildah
+úložisko `/var/lib/containers` cez `emptyDir`. Frontend a backend majú
+vlastné úložiská. Helm dostane rovnaký tag pre obraz aj `APP_VERSION`.
 
-Pipeline vykoná tieto kroky:
+## 1. Príprava klastra
 
-1. naklonuje zadanú Git revíziu do spoločného PVC,
-2. zostaví frontend a backend pomocou Buildah,
-3. odošle oba images na Docker Hub,
-4. nasadí MongoDB, backend a frontend pomocou Helm,
-5. overí `/healthz`, `/version`, `/api/info` a pripojenie k MongoDB.
-
-## Súbory
-
-| Súbor | Účel |
-|---|---|
-| `workspace-pvc.yaml` | Spoločný workspace pre zdrojový kód |
-| `rbac.yaml` | ServiceAccount a namespace-scoped oprávnenia |
-| `tasks/git-clone.yaml` | Klonovanie Git repozitára |
-| `tasks/build-push.yaml` | Build a push jedného image |
-| `tasks/helm-deploy.yaml` | Nasadenie troch Helm releases |
-| `tasks/smoke-test.yaml` | Kontrola aplikácie po nasadení |
-| `pipeline.yaml` | Definícia celej CI/CD Pipeline |
-| `pipelinerun.yaml` | Reprodukovateľný príklad spustenia |
-
-## Registry Secret
-
-Kubernetes Secret `dockerhub-credentials` sa vytvára ručne v namespace
-`tasklist`. Obsahuje Docker Hub personal access token s oprávnením
-`Repo Read & Write`.
-
-Secret ani token nie sú uložené v tomto repozitári.
-
-Secret je pripojený cez ServiceAccount `tasklist-builder`, ktorý používajú
-Tasky `build-backend` a `build-frontend`. Buildah číta prihlasovacie údaje
-zo súboru `$(credentials.path)/.docker/config.json`.
-
-Ostatné Tasky používajú ServiceAccount `tasklist-pipeline`.
-
-## Aplikovanie manifestov
-
-Namespace `tasklist` musí existovať:
+Z koreňa repozitára spusti [Minikube](../README.md). Over, že aktuálny
+kontext je `minikube`. Potrebuješ kubectl, Docker CLI, Bash,
+[Tekton CLI 0.46.1](https://github.com/tektoncd/cli/releases/tag/v0.46.1)
+a predvolenú StorageClass. Buildah používa privilegovaný kontajner. Spúšťaj
+iba dôveryhodný kód vo vlastnom testovacom klastri.
 
 ```bash
-kubectl create namespace tasklist
+kubectl config current-context
+kubectl get storageclass
+kubectl get namespace tekton-pipelines
 ```
 
-Ak už existuje, hlásenie `AlreadyExists` je neškodné.
+Ak namespace chýba, nainštaluj Tekton Pipelines 1.15.3.
 
-Manifesty sa aplikujú v tomto poradí:
+```bash
+kubectl apply -f https://infra.tekton.dev/tekton-releases/pipeline/previous/v1.15.3/release.yaml
+```
+
+Počkaj na pripravenosť controllerov a priprav namespace aplikácie.
+
+```bash
+kubectl -n tekton-pipelines wait --for=condition=Available deployment --all --timeout=5m
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev tasks.tekton.dev
+tkn version
+kubectl create namespace tasklist --dry-run=client -o yaml | kubectl apply -f -
+```
+
+## 2. Docker Hub
+
+Vytvor dva verejné repozitáre vo svojom Docker Hub účte a osobný prístupový
+token s oprávnením čítať a zapisovať. Ak už existuje platný Secret
+`dockerhub-credentials` pre tieto repozitáre, pokračuj krokom 3.
+
+Nasledujúci blok vlož do Bash celý. Token zadaj až na skrytú výzvu.
+Dočasná Docker konfigurácia sa po ukončení bloku odstráni. Pri zmene tokenu
+sa rovnakým postupom aktualizuje existujúci Secret.
+
+```bash
+(
+  set -euo pipefail
+  set +x
+  umask 077
+  config_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$config_dir"' EXIT
+  read -rp "Docker Hub používateľ: " hub_user
+  read -rsp "Docker Hub token: " hub_token
+  echo
+  printf '%s' "$hub_token" | docker --config "$config_dir" login \\
+    --username "$hub_user" --password-stdin
+  unset hub_token
+  if ! grep -q '"auth"[[:space:]]*:' "$config_dir/config.json"; then
+    echo "V konfigurácii chýba prihlásenie pre Tekton. Skontroluj Docker credential helper." >&2
+    exit 1
+  fi
+  kubectl -n tasklist create secret generic dockerhub-credentials \\
+    --type=kubernetes.io/dockerconfigjson \\
+    --from-file=.dockerconfigjson="$config_dir/config.json" \\
+    --dry-run=client -o yaml | kubectl apply --server-side -f -
+)
+kubectl -n tasklist get secret dockerhub-credentials
+```
+
+Očakávaný typ je `kubernetes.io/dockerconfigjson`. Docker CLI musí uložiť
+prihlasovacie údaje priamo do dočasného súboru.
+Do Gitu nevkladaj token ani konfiguračný súbor. Buildy používajú
+ServiceAccount `tasklist-builder` s týmto Secretom. Buildah číta
+`$(credentials.path)/.docker/config.json`. Ostatné tasky používajú
+`tasklist-pipeline` s oprávneniami v namespace `tasklist`.
+
+Pri nasadzovaní cez Helm môže `tasklist-pipeline` vytvárať a sledovať
+ServiceAccounty v namespace `tasklist`. Oprávnenia na úpravu a odstránenie
+účtu sú obmedzené na `tasklist-mongodb`. Samotná databáza používa tento
+účet bez pripojeného API tokenu. Pri upgrade aplikuj aj nové [RBAC](rbac.yaml).
+
+## 3. Inštalácia a nastavenie
 
 ```bash
 kubectl apply -f tekton/workspace-pvc.yaml
 kubectl apply -f tekton/rbac.yaml
 kubectl apply -f tekton/tasks/
 kubectl apply -f tekton/pipeline.yaml
+kubectl -n tasklist get pvc tasklist-source-pvc
+tkn pipeline describe tasklist-ci-cd -n tasklist
 ```
 
-Pred spustením musí existovať Secret:
+PVC má mať stav `Bound` v Minikube so štandardným provisionerom.
+V [pipelinerun.yaml](pipelinerun.yaml) uprav nasledujúce parametre.
 
-```text
-dockerhub-credentials
-```
+| Parameter | Hodnota |
+|---|---|
+| `git-url` | Verejná HTTPS URL repozitára s Dockerfiles a chartmi |
+| `revision` | Publikovaná vetva alebo tag, predvolene `main` |
+| `image-tag` | Nový, ešte nepoužitý tag pre oba obrazy, napríklad `1.0.4` |
+| `backend-image-repository` | Tvoj Docker Hub účet a názov backend repozitára bez tagu |
+| `frontend-image-repository` | Tvoj Docker Hub účet a názov frontend repozitára bez tagu |
 
-## Spustenie
+Uisti sa, že zmeny chartov sú dostupné na vzdialenej vetve. Task klonuje
+Git a nevidí rozpracované súbory na hostiteľovi. Pri prechode zo starších
+chartov skontroluj [riziko straty dát MongoDB](../README.md#aktualizácia-a-dáta).
 
-Pred novým vydaním sa v `pipelinerun.yaml` nastaví nový parameter
-`image-tag`. PipelineRun sa vytvorí príkazom:
+## 4. Spustenie a overenie
+
+Pred spustením si poznač verziu v pätičke webu. Spúšťaj vždy len jeden
+PipelineRun, lebo krok clone vyčistí adresár repozitára na spoločnom PVC.
+V rámci jedného behu sa oba buildy vykonajú paralelne.
 
 ```bash
+kubectl create --dry-run=server -f tekton/pipelinerun.yaml
 kubectl create -f tekton/pipelinerun.yaml
 tkn pipelinerun logs --last --follow -n tasklist
-```
-
-Stav a výsledky:
-
-```bash
-tkn pipelinerun list -n tasklist
 tkn pipelinerun describe --last -n tasklist
+kubectl -n tasklist get deployments -o custom-columns='NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
+curl -fsS http://127.0.0.1:30080/version
+curl -fsS http://127.0.0.1:30080/api/info
 ```
 
-## Overený beh
+Kubernetes doplní k prefixu `generateName` jedinečnú príponu. Tekton vytvorí
+pre každý spustený Task vlastný TaskRun. Pri chybe buildu si v jeho logu
+pozri, či zlyhal krok `build` alebo `push`.
 
-PipelineRun pre tag `1.0.1` skončil stavom `Succeeded`.
+Všetkých päť TaskRunov musí byť `Succeeded`. V Results skontroluj commit,
+oba digesty a `deployed-tag`. Porovnaj digesty s výstupom
+`docker buildx imagetools inspect <repozitár>:<tag>` pre každý obraz.
+Obnov stránku. Verzie webu aj API v pätičke majú zodpovedať novému tagu.
+Smoke test overuje `/healthz`, `/version`, `/api/info` a čítanie cez
+`/api/todos`. Pri zlyhaní pozri `tkn taskrun list -n tasklist` a
+`tkn taskrun describe <názov> -n tasklist`.
 
-| Výsledok | Hodnota |
-|---|---|
-| Git commit | `684b8aad903f34686aff9856558febfb2ac39e8e` |
-| Backend digest | `sha256:daf4ae2c6ac4fce340495fc45f4af0fdd854466407cb05675da2636dabe9cb01` |
-| Frontend digest | `sha256:e59612f4b2c98f3694c922a2f6e8cdbcea04c032d99d08b493ed6d98eba686e0` |
-| Nasadený tag | `1.0.1` |
-
-Smoke test potvrdil verziu `1.0.1` na frontende aj backende a hodnotu
-`databaseConnected: true`.
-
-## Záverečné overenie
-
-PipelineRun `tasklist-ci-cd-vgzdx` pre tag `1.0.3` skončil stavom `Succeeded`.
-Oba buildy úspešne použili registry Secret cez ServiceAccount
-`tasklist-builder`. Helm nasadil verziu `1.0.3` a smoke test potvrdil
-správne verzie frontendu aj backendu a `databaseConnected: true`.
+Predchádzajúci beh `tasklist-ci-cd-vgzdx` úspešne publikoval a nasadil
+`1.0.3` cez ServiceAccount. Ukážkový tag `1.0.4` je určený pre ďalší beh.

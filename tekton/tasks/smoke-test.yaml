@@ -31,7 +31,8 @@ spec:
           for (let attempt = 1; attempt <= 30; attempt++) {
             try {
               const response = await fetch(`${baseUrl}${path}`, {
-                headers: { connection: "close" }
+                headers: { connection: "close" },
+                signal: AbortSignal.timeout(5000)
               });
 
               if (!response.ok) {
@@ -52,6 +53,11 @@ spec:
         async function main() {
           const health = await getJson("/healthz");
           const version = await getJson("/version");
+          // Čítanie počká aj na pomalší štart MongoDB.
+          const todos = await getJson("/api/todos");
+          if (!Array.isArray(todos)) {
+            throw new Error("Neplatna odpoved pri citani uloh");
+          }
           const backend = await getJson("/api/info");
 
           if (health.status !== "ok") {

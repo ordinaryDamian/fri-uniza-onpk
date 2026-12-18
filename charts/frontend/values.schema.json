@@ -3,14 +3,20 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "environment",
     "replicaCount",
     "image",
     "service",
+    "ingress",
     "backendUrl",
     "appVersion",
     "resources"
   ],
   "properties": {
+    "environment": {
+      "type": "string",
+      "enum": ["local", "aws"]
+    },
     "replicaCount": {
       "type": "integer",
       "minimum": 1,
@@ -53,6 +59,19 @@
           "type": "integer",
           "minimum": 30000,
           "maximum": 32767
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "className"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         }
       }
     },

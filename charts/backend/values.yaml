@@ -1,8 +1,10 @@
+environment: local
+
 replicaCount: 2
 
 image:
   repository: nadzady1/tasklist-backend
-  tag: "1.0.0"
+  tag: "1.0.3"
   pullPolicy: IfNotPresent
 
 service:
@@ -12,7 +14,7 @@ mongodb:
   secretName: tasklist-mongodb-auth
   database: todos
 
-appVersion: "1.0.0"
+appVersion: "1.0.3"
 
 resources:
   requests:

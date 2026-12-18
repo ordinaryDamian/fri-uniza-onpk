@@ -1,0 +1,24 @@
+ingressClass:
+  enabled: true
+  name: traefik
+  isDefaultClass: false
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: true
+    ingressClass: traefik
+    namespaces:
+      - tasklist
+    publishedService:
+      enabled: false
+api:
+  dashboard: false
+service:
+  spec:
+    type: NodePort
+ports:
+  websecure:
+    enabled: false
+    expose:
+      default: false

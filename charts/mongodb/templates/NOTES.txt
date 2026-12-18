@@ -1,14 +1,10 @@
-MongoDB bolo nasadené ako release {{ .Release.Name }}.
+TaskList MongoDB {{ .Values.image.tag }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
+Databáza uchováva úlohy na internej adrese {{ .Release.Name }}:{{ .Values.service.port }}.
+Backend číta kľúč mongo-url zo Secretu {{ .Release.Name }}-auth.
 
-Stav podu skontrolujete príkazom:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} get svc {{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} get serviceaccount {{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} get secret {{ .Release.Name }}-auth
 
-  kubectl get pods -n {{ .Release.Namespace }} \
-    -l app.kubernetes.io/instance={{ .Release.Name }}
-
-Interná adresa MongoDB v rovnakom namespace:
-
-  {{ .Release.Name }}:{{ .Values.service.port }}
-
-Prihlasovacie údaje sú uložené v Secrete:
-
-  {{ .Release.Name }}-auth
+Dáta v emptyDir zaniknú pri odstránení alebo nahradení Podu.

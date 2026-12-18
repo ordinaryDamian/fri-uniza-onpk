@@ -11,7 +11,7 @@ spec:
       description: URL Git repozitara
     - name: revision
       type: string
-      description: Branch, tag alebo commit
+      description: Vetva alebo tag
       default: main
   workspaces:
     - name: source

@@ -25,6 +25,14 @@ rules:
       - update
       - patch
       - delete
+  # Helm vytvára účet MongoDB a sleduje jeho pripravenosť.
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    verbs: ["create", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    resourceNames: ["tasklist-mongodb"]
+    verbs: ["get", "update", "patch", "delete"]
   - apiGroups:
       - apps
     resources:

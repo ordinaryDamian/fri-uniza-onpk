@@ -1,15 +1,11 @@
-Backend bol nasadený ako release {{ .Release.Name }}.
+TaskList API {{ .Values.appVersion }} ({{ .Release.Namespace }}/{{ .Release.Name }}, {{ .Values.environment }})
+Backend ukladá úlohy do MongoDB. V rovnakom namespace je dostupný na
+http://{{ .Release.Name }}:{{ .Values.service.port }}.
 
-Stav backend Podov:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }} 8080:{{ .Values.service.port }}
 
-  kubectl get pods -n {{ .Release.Namespace }} \
-    -l app.kubernetes.io/instance={{ .Release.Name }}
-
-Interná adresa backendu:
-
-  http://{{ .Release.Name }}:{{ .Values.service.port }}
-
-Dočasné lokálne sprístupnenie na kontrolu:
-
-  kubectl port-forward -n {{ .Release.Namespace }} \
-    service/{{ .Release.Name }} {{ .Values.service.port }}:{{ .Values.service.port }}
+V druhom termináli over proces, verziu a čítanie úloh z databázy.
+  curl -fsS http://127.0.0.1:8080/healthz
+  curl -fsS http://127.0.0.1:8080/api/info
+  curl -fsS http://127.0.0.1:8080/api/todos -o /dev/null

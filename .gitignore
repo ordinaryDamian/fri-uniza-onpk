@@ -141,3 +141,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Lokálne zadanie s obmedzenou distribúciou
+/Finalne_zadanie_ONPK_2026-27_v1.1.pdf

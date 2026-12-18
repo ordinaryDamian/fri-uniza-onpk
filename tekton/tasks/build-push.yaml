@@ -22,26 +22,28 @@ spec:
       description: Cielovy image vratane tagu
     - name: image-digest
       description: Digest odoslaneho image
+  stepTemplate:
+    securityContext:
+      privileged: true
+    env:
+      - name: IMAGE
+        value: $(params.image)
+    volumeMounts:
+      - name: containers-storage
+        mountPath: /var/lib/containers
   steps:
-    - name: build-and-push
+    - name: build
       image: quay.io/buildah/stable:v1@sha256:7263d9aa9395ecac7d7416623629ceccb0d701d05395f6abd67b250b3408abf6
       workingDir: $(workspaces.source.path)/repository
-      securityContext:
-        privileged: true
       env:
-        - name: IMAGE
-          value: $(params.image)
         - name: CONTEXT
           value: $(params.context)
         - name: DOCKERFILE
           value: $(params.dockerfile)
-        - name: AUTH_FILE
-          value: $(credentials.path)/.docker/config.json
       script: |
         #!/bin/sh
         set -eu
 
-        test -r "${AUTH_FILE}"
         buildah --storage-driver=vfs bud \
           --format docker \
           --layers=false \
@@ -49,6 +51,16 @@ spec:
           --tag "${IMAGE}" \
           "${CONTEXT}"
 
+    - name: push
+      image: quay.io/buildah/stable:v1@sha256:7263d9aa9395ecac7d7416623629ceccb0d701d05395f6abd67b250b3408abf6
+      env:
+        - name: AUTH_FILE
+          value: $(credentials.path)/.docker/config.json
+      script: |
+        #!/bin/sh
+        set -eu
+
+        test -r "${AUTH_FILE}"
         buildah --storage-driver=vfs push \
           --authfile "${AUTH_FILE}" \
           --digestfile /tmp/image-digest \
@@ -57,9 +69,6 @@ spec:
 
         printf '%s' "${IMAGE}" | tee "$(results.image-url.path)"
         cat /tmp/image-digest | tee "$(results.image-digest.path)"
-      volumeMounts:
-        - name: containers-storage
-          mountPath: /var/lib/containers
   volumes:
     - name: containers-storage
       emptyDir: {}

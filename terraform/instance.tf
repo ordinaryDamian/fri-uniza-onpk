@@ -9,6 +9,8 @@ resource "aws_instance" "main" {
 
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
     app_node_port = var.app_node_port
+    git_revision  = var.git_revision
+    app_version   = var.app_version
   })
 
   user_data_replace_on_change = true

@@ -3,6 +3,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "environment",
     "replicaCount",
     "image",
     "service",
@@ -11,6 +12,10 @@
     "resources"
   ],
   "properties": {
+    "environment": {
+      "type": "string",
+      "enum": ["local", "aws"]
+    },
     "replicaCount": {
       "type": "integer",
       "minimum": 1,

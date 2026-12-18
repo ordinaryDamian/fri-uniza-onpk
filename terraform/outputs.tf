@@ -9,8 +9,8 @@ output "public_ip" {
 }
 
 output "ssh_command" {
-  description = "SSH prikaz z domaceho Debian servera"
-  value       = "ssh -i /home/dacker/.ssh/onpk-aws ubuntu@${aws_instance.main.public_ip}"
+  description = "SSH prikaz pri pouziti kluca v SSH agentovi"
+  value       = "ssh ubuntu@${aws_instance.main.public_ip}"
 }
 
 output "application_url" {

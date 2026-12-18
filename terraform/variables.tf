@@ -41,7 +41,7 @@ variable "ssh_public_key" {
 }
 
 variable "app_node_port" {
-  description = "NodePort frontendu"
+  description = "HTTP NodePort Traefiku"
   type        = number
   default     = 30080
 
@@ -52,5 +52,26 @@ variable "app_node_port" {
       var.app_node_port <= 32767
     )
     error_message = "NodePort musi byt cele cislo od 30000 do 32767."
+  }
+}
+
+variable "git_revision" {
+  description = "Plny commit SHA z verejneho repozitara TaskList pre nasadenie chartov"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.git_revision))
+    error_message = "Zadajte 40-miestny Git SHA dostupny na GitHube."
+  }
+}
+
+variable "app_version" {
+  description = "Spolocny publikovany tag oboch obrazov a APP_VERSION"
+  type        = string
+  default     = "1.0.3"
+
+  validation {
+    condition     = can(regex("^[0-9]+[.][0-9]+[.][0-9]+$", var.app_version))
+    error_message = "Pouzite publikovanu verziu vo formate X.Y.Z."
   }
 }
