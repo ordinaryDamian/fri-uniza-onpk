@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec > >(tee -a /var/log/onpk-bootstrap.log) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update
+apt-get install -y \
+  ca-certificates \
+  curl \
+  docker.io \
+  git \
+  unzip
+
+systemctl enable --now docker
+usermod -aG docker ubuntu
+ONPK_TOOLS_DIR="$(mktemp -d /tmp/onpk-tools.XXXXXX)"
+cd "$ONPK_TOOLS_DIR"
+
+curl -fL --retry 5 \
+  https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl \
+  -o kubectl
+
+curl -fL --retry 5 \
+  https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl.sha256 \
+  -o kubectl.sha256
+
+printf '%s  kubectl\n' "$(cat kubectl.sha256)" | sha256sum --check -
+install -m 0755 kubectl /usr/local/bin/kubectl
+
+curl -fL --retry 5 \
+  https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-linux-amd64 \
+  -o minikube
+
+curl -fL --retry 5 \
+  https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-linux-amd64.sha256 \
+  -o minikube.sha256
+
+printf '%s  minikube\n' "$(awk '{print $1}' minikube.sha256)" |
+  sha256sum --check -
+
+install -m 0755 minikube /usr/local/bin/minikube
+
+curl -fL --retry 5 \
+  https://get.helm.sh/helm-v4.3.1-linux-amd64.tar.gz \
+  -o helm.tar.gz
+
+curl -fL --retry 5 \
+  https://get.helm.sh/helm-v4.3.1-linux-amd64.tar.gz.sha256sum \
+  -o helm.sha256sum
+
+printf '%s  helm.tar.gz\n' "$(awk '{print $1}' helm.sha256sum)" |
+  sha256sum --check -
+
+tar -xzf helm.tar.gz
+install -m 0755 linux-amd64/helm /usr/local/bin/helm
+runuser -l ubuntu -c 'bash -se' <<'ONPK_DEPLOY'
+set -euo pipefail
+
+minikube start \
+  --driver=docker \
+  --cpus=2 \
+  --memory=2560 \
+  --kubernetes-version=v1.37.0 \
+  --ports=0.0.0.0:${app_node_port}:${app_node_port}
+
+kubectl wait \
+  --for=condition=Ready node/minikube \
+  --timeout=300s
+
+git clone https://github.com/ordinaryDamian/fri-uniza-onpk.git \
+  /home/ubuntu/tasklist
+
+cd /home/ubuntu/tasklist
+git checkout dbdac287c756d0966ac53a2c38867d547b15d113
+
+helm upgrade --install tasklist-mongodb ./charts/mongodb \
+  --namespace tasklist \
+  --create-namespace \
+  --wait \
+  --timeout 5m
+
+helm upgrade --install tasklist-backend ./charts/backend \
+  --namespace tasklist \
+  --set-string image.tag=1.0.2 \
+  --set-string appVersion=1.0.2 \
+  --wait \
+  --timeout 5m
+
+helm upgrade --install tasklist-frontend ./charts/frontend \
+  --namespace tasklist \
+  --set service.type=NodePort \
+  --set service.nodePort=${app_node_port} \
+  --set-string image.tag=1.0.2 \
+  --set-string appVersion=1.0.2 \
+  --wait \
+  --timeout 5m
+
+curl --fail --show-error --retry 10 --retry-connrefused \
+  --retry-delay 3 \
+  http://127.0.0.1:${app_node_port}/api/info
+ONPK_DEPLOY
+
+touch /var/lib/onpk-bootstrap-complete

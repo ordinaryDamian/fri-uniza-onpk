@@ -234,3 +234,31 @@ PipelineRun pre tag `1.0.1` skončil stavom `Succeeded` a nasadil:
 Digesty v Pipeline results sa zhodovali s digestmi tagov na Docker Hub.
 Smoke test potvrdil verziu `1.0.1` na oboch aplikačných vrstvách a
 `databaseConnected: true`.
+
+## 4. AWS a Terraform
+
+Infraštruktúra je definovaná v priečinku `terraform/`. Podrobný postup
+nasadenia, overenia a zrušenia je v [Terraform README](terraform/README.md).
+
+Použitý región je `eu-west-1` (Írsko), ktorý bol pridelený školou.
+
+Riešenie vytvára vlastnú VPC, verejný subnet, Internet Gateway, smerovanie,
+Security Group, SSH key pair a jednu EC2 inštanciu `t3.medium`.
+SSH aj frontend port `30080` sú povolené iba z nastavenej verejnej IPv4 `/32`.
+
+Inštalácia Dockeru, Minikube, kubectl a Helmu aj nasadenie aplikácie
+prebiehajú automaticky cez `user_data`. Používajú sa existujúce Helm charty
+a Docker Hub images vo verzii `1.0.2`.
+
+### Overenie
+
+- Terraform úspešne vytvoril 12 zdrojov.
+- Cloud-init dokončil bootstrap bez manuálnej konfigurácie EC2.
+- Minikube node bol Ready a všetkých päť aplikačných Podov bežalo.
+- Web aj API zobrazovali verziu `1.0.2`, backend bol pripojený k MongoDB.
+- Bolo overené pridanie úlohy, označenie ako dokončenej a prístup
+  z ďalšieho zariadenia.
+- Po teste boli všetky zdroje odstránené cez `terraform destroy`.
+- Terraform state zostal bez resources a EC2 mala stav `terminated`.
+
+AWS prihlasovacie údaje, lokálne tfvars, state a plány nie sú súčasťou Gitu.
