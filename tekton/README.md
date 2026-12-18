@@ -114,9 +114,13 @@ V [pipelinerun.yaml](pipelinerun.yaml) uprav nasledujúce parametre.
 |---|---|
 | `git-url` | Verejná HTTPS URL repozitára s Dockerfiles a chartmi |
 | `revision` | Publikovaná vetva alebo tag, predvolene `main` |
-| `image-tag` | Nový, ešte nepoužitý tag v tvare `X.Y.Z` pre oba obrazy, napríklad `1.0.5` |
+| `image-tag` | Nový, ešte nepoužitý tag v tvare `X.Y.Z` pre oba obrazy, napríklad `1.0.6` |
 | `backend-image-repository` | Tvoj Docker Hub účet a názov backend repozitára bez tagu |
 | `frontend-image-repository` | Tvoj Docker Hub účet a názov frontend repozitára bez tagu |
+
+**Pred spustením zmeň `1.0.5` v manifeste.** Oba obrazy s týmto tagom už sú
+na Docker Hube. Krok `build` overuje formát verzie. Dostupnosť tagu skontroluj
+v oboch repozitároch pred spustením, aby si neprepísal publikované obrazy.
 
 Uisti sa, že zmeny chartov sú dostupné na vzdialenej vetve. Task klonuje
 Git a nevidí rozpracované súbory na hostiteľovi. Pri prechode zo starších
@@ -150,11 +154,17 @@ Smoke test overuje `/healthz`, `/version`, `/api/info` a čítanie cez
 `/api/todos`. Pri zlyhaní pozri `tkn taskrun list -n tasklist` a
 `tkn taskrun describe <názov> -n tasklist`.
 
-## Overený beh 1.0.4
+## Overený beh 1.0.5
 
-PipelineRun `tasklist-ci-cd-qsldv` dokončil všetkých päť TaskRunov.
-Na tento test sa zmenil parameter `git-url` na dočasnú lokálnu Git kópiu
-commitu `190c21a`. Pre bežné nasadenie používaj verejnú URL v manifeste.
-Oba buildy dokončili kroky `build` a `push`, digesty zhodne potvrdil
-Docker Hub a cez webové API prešlo vytvorenie, dokončenie a vymazanie úlohy.
-Overený tag `1.0.4` už je publikovaný. Pred každým ďalším behom zvoľ nový tag.
+PipelineRun `tasklist-ci-cd-8nz6s` načítal [commit 8d9ad82](https://github.com/ordinaryDamian/fri-uniza-onpk/commit/8d9ad82027890bcebdf7c2c95b11212669630e18)
+priamo z verejnej vetvy `main`. Všetkých päť TaskRunov uspelo. Digesty
+z výsledkov pipeline sa zhodovali s výstupom Docker Hubu pre tag `1.0.5`.
+
+| Obraz | SHA-256 manifestu |
+|---|---|
+| `nadzady1/tasklist-backend` | `25e4a85b6bea3e352b655bfd0f92c06126ef4f32c313354239a00f83e9bb1613` |
+| `nadzady1/tasklist-frontend` | `43a2f0763ed1d4b3e200a08105714081f70597a66828564700f21d8443a3dfc0` |
+
+Po aktualizácii z `1.0.4` vracali obe repliky každej aplikačnej vrstvy
+verziu `1.0.5`. MongoDB si zachovala pôvodný Pod a prihlasovacie údaje.
+Cez NodePort prešlo vytvorenie, dokončenie, načítanie a vymazanie úlohy.

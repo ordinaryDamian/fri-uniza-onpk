@@ -68,6 +68,11 @@ Očakávaj `status=ok`, verziu `1.0.3` na oboch vrstvách,
 pridaj úlohu, označ ju ako splnenú, obnov stránku a úlohu vymaž.
 Pri opakovanom načítaní sleduj názov backend Podu v pätičke.
 
+Po aktualizácii cez Tekton porovnaj `/version` a `/api/info` s výsledkom
+`deployed-tag` konkrétneho behu. V [overenom behu](tekton/README.md#overený-beh-105)
+obe vrstvy vrátili `1.0.5`. Stĺpec `APP VERSION` v `helm list` zobrazuje
+predvolenú verziu z `Chart.yaml`, ktorá pri týchto chartoch zostáva `1.0.3`.
+
 ## 3. Konfigurácia a ďalšie postupy
 
 | Chart | Predvolený prístup | Úloha |

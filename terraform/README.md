@@ -48,10 +48,12 @@ Premenná `git_revision` je povinná. Nastav ju na celý verejný commit SHA
 v shelli, v ktorom budeš používať Terraform. Po otvorení nového terminálu
 obnov tú istú hodnotu. Môžeš ju uložiť aj priamo do `terraform.tfvars`.
 Voliteľné hodnoty `app_node_port` a `app_version` majú predvolené hodnoty
-`30080` a `1.0.3`. Zvolený tag musí existovať pre oba obrazy na Docker Hub.
+`30080` a `1.0.3`. Príkazy nižšie vyberú overenú verziu `1.0.5`.
+Zvolený tag musí existovať pre oba obrazy na Docker Hube.
 
 ```bash
 export TF_VAR_git_revision="$(git rev-parse HEAD)"
+export TF_VAR_app_version=1.0.5
 terraform -chdir=terraform init
 terraform -chdir=terraform fmt -check
 terraform -chdir=terraform validate
@@ -140,15 +142,20 @@ a odstráň zvyšné vytvorené zdroje. V konzole over aj odstránenie disku
 a sieťových zdrojov projektu. State, plány, prístupové údaje a tfvars
 nepatria do Gitu. Súbor `.terraform.lock.hcl` sa verzionuje.
 
-## Rozsah overenia verzie 1.0.4
+## Overenie verzie 1.0.5
 
-Pri teste s `app_version = "1.0.4"` na EC2 v Írsku sa použili charty
-a konfigurácia Traefiku z commitu `190c21a`. Keďže v čase testu ešte nebol
-dostupný na GitHube, dočasný testovací bootstrap načítal tieto súbory
-z archívu priloženého k `user_data`. Pre postup uvedený vyššie musí byť
-commit už na GitHube.
+V regióne `eu-west-1` vytvoril Terraform 12 zdrojov. Cloud-init načítal
+[commit 8d9ad82](https://github.com/ordinaryDamian/fri-uniza-onpk/commit/8d9ad82027890bcebdf7c2c95b11212669630e18)
+z verejného repozitára a overil kontrolný súčet chartu Traefiku.
+Inštalácia prebehla cez `user_data` bez ručného zásahu do nasadenia.
+Cloud-init skončil v stave `done`. Všetkých päť aplikačných Podov bolo
+pripravených bez reštartov. Tri služby aplikácie mali typ `ClusterIP`
+a NodePort `30080` patril Traefiku.
 
-Na verejnej adrese cez Traefik odpovedali obe backendové repliky. Test
-cez API vytvoril, dokončil, načítal a vymazal úlohu. Po odstránení
-všetkých 12 zdrojov bol Terraform state prázdny, inštancia v stave
-`terminated` a jej EBS disk už neexistoval.
+Z povolenej IPv4 prešlo cez Ingress načítanie webu, kontrola verzie
+oboch vrstiev a vytvorenie, dokončenie, načítanie a vymazanie úlohy.
+V tejto sérii požiadaviek odpovedala jedna z dvoch pripravených replík API.
+
+Po teste Terraform odstránil všetkých 12 zdrojov. Zoznam v
+`terraform state list` bol prázdny. AWS potvrdilo stav inštancie
+`terminated` a pri kontrole podľa ID disku vrátilo nula EBS diskov.
